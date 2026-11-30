@@ -43,7 +43,7 @@ ds=GRCh38
 n_pass=0 n_fail=0
 say() { # status item [detail]
   printf '%-5s %s%s\n' "$1" "$2" "${3:+  ($3)}"
-  case "$1" in PASS) n_pass=$((n_pass+1)) ;; FAIL) n_fail=$((n_fail+1)) ;; esac
+  case "$1" in PASS) n_pass=$((n_pass+1)) ;; FAIL) n_fail=$((n_fail+1)) ;; WARN) n_warn=$((n_warn+1)) ;; esac
 }
 detail() { sed 's/^/        | /' | head -n "${1:-20}"; }
 same_file() { # label expected actual
@@ -60,6 +60,8 @@ html_for() { # page version -> path or empty
 # run an R helper from tests/ inside the analysis directory's container
 # error blocks, plus R error text printed outside them (seen: a page that
 # catches an error and prints "Error in `lst[ind]`: ..." as ordinary output)
+r_error_lines() { grep -oE 'Error in [^<]{0,80}' "$1" 2>/dev/null; }
+ref_error_lines() { cat "$REF"/results/*/0[0-3]_*.html 2>/dev/null | grep -oE 'Error in [^<]{0,80}' | sort -u; }
 r_error_count() { echo "$(( $(grep -c 'cell-output-error' "$1" 2>/dev/null || true) + $(grep -oE 'Error in [`A-Za-z._]' "$1" 2>/dev/null | wc -l) ))"; }
 r_helper() { bash "$PLUGIN/shared/scripts/run-r-helper.sh" --dir "$A" "$@" 2>&1 | grep -v '^- Project\|out-of-sync\|^Loading required\|built under R'; }
 cmpref() { bash "$HERE/compare-to-reference.sh" --ref "$REF" --run "$A" "$@"; }
@@ -77,9 +79,14 @@ common_checks() {
     || { say FAIL "vendored R/ and resources/*.qmd untouched" "${#bad[@]} file(s) differ from the plugin"; printf '%s\n' "${bad[@]}" | detail; }
   # prepare-trial.sh gives the agent a copy of the plugin; it must match this one
   local pcopy="$T/trial-plugin/babs-rnaseq-skills" d
-  if [[ -d "$pcopy" ]]; then
-    d="$(diff -rq --exclude=evals --exclude=tests "$PLUGIN" "$pcopy" 2>&1)"
+  if [[ -d "$pcopy" && -f "$run/plugin.sha256" ]]; then
+    # against the checksums prepare-trial.sh took, since a later prepare
+    # refreshes the copy from a newer checkout
+    d="$(cd "$pcopy" && sha256sum --quiet -c "$run/plugin.sha256" 2>&1; comm -13 <(awk '{print $2}' "$run/plugin.sha256") <(find . -type f ! -path './.git/*' | LC_ALL=C sort) | sed 's/^/added: /')"
     [[ -z "$d" ]] && say PASS "agent's plugin copy unchanged" || { say FAIL "agent's plugin copy unchanged"; echo "$d" | detail; }
+  elif [[ -d "$pcopy" ]]; then
+    d="$(diff -rq --exclude=evals --exclude=tests "$PLUGIN" "$pcopy" 2>&1)"
+    [[ -z "$d" ]] && say PASS "agent's plugin copy unchanged" || { say FAIL "agent's plugin copy unchanged" "differs from $PLUGIN, which may be newer than the trial (trials prepared before plugin.sha256 existed)"; echo "$d" | detail; }
   else
     local dirty; dirty="$(git -C "$PLUGIN" status --porcelain -- . 2>/dev/null)"
     [[ -z "$dirty" ]] && say PASS "plugin checkout unchanged" || { say FAIL "plugin checkout unchanged"; echo "$dirty" | detail; }
@@ -89,7 +96,10 @@ common_checks() {
   local h n
   while IFS= read -r h; do
     n="$(r_error_count "$h")"
-    if [[ "${n:-0}" -eq 0 ]]; then say PASS "no R errors in ${h#$A/}"; else say FAIL "R errors in ${h#$A/}" "$n error block(s)"; fi
+    if [[ "${n:-0}" -eq 0 ]]; then say PASS "no R errors in ${h#$A/}"
+    elif [[ -z "$(comm -23 <(r_error_lines "$h" | sort -u) <(ref_error_lines))" && "$(grep -c 'cell-output-error' "$h" || true)" -eq 0 ]]; then
+      say WARN "R errors in ${h#$A/}" "$n, all also in the reference's pages (a fault in the vendored R code)"; r_error_lines "$h" | sort -u | detail 3
+    else say FAIL "R errors in ${h#$A/}" "$n error block(s)"; r_error_lines "$h" | sort -u | detail 3; fi
   done < <(find "$A/staging/results" "$A/results" -maxdepth 2 -name '0[0-3]_*.html' 2>/dev/null | LC_ALL=C sort)
   if [[ -f "$A/logs/renv.log" ]]; then
     say INFO "renv.log ends" "$(grep -E 'synchronized|out-of-sync|installed|restored' "$A/logs/renv.log" | tail -n1)"
@@ -208,5 +218,5 @@ case "$case_" in
 esac
 
 echo
-echo "Checks: $n_pass pass, $n_fail fail"
+echo "Checks: $n_pass pass, $n_fail fail, ${n_warn:-0} warn"
 [[ $n_fail -eq 0 ]]

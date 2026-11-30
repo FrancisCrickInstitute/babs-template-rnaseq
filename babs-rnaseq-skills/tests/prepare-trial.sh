@@ -75,6 +75,9 @@ caseroot="$T/trials/iteration-$it/$case_"
 run="$caseroot/with_skill"
 [[ -e "$run" ]] && die "$run already exists; use another --iteration or remove it"
 mkdir -p "$run/outputs/.claude"
+# checksums of the plugin copy the agent loads, so check-trial.sh can tell
+# whether the agent changed it (the copy is refreshed by every prepare)
+(cd "$mp/babs-rnaseq-skills" && find . -type f ! -path './.git/*' | LC_ALL=C sort | xargs sha256sum) > "$run/plugin.sha256"
 
 # prompt.md: a settings block between --- lines, then the prompt
 awk 'c>=2 { print; next } /^---$/ { c++ }' "$cdir/prompt.md" | sed '/./,$!d' > "$run/PROMPT.txt"

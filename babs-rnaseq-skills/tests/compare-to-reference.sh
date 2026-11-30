@@ -271,12 +271,17 @@ compare_page_folder() { # stage page
   done < <(find "$rd" -type f -name '*.xlsx' | LC_ALL=C sort)
 }
 
-check_errors_in_html() { # stage html
-  # error blocks, plus R error text printed outside them (seen: a page that
-  # catches an error and prints "Error in `lst[ind]`: ..." as ordinary output)
-  local n; n="$(( $(grep -c 'cell-output-error' "$2" 2>/dev/null || true) + $(grep -oE 'Error in [`A-Za-z._]' "$2" 2>/dev/null | wc -l) ))"
-  if [[ "${n:-0}" -eq 0 ]]; then say PASS "$1" "no R errors in page"
-  else say FAIL "$1" "R errors in page" "$n error block(s) in ${2#$run/}; see the page and its log"; fi
+# error blocks, plus R error text printed outside them (seen: a page that
+# catches an error and prints "Error in `lst[ind]`: ..." as ordinary output)
+r_errors() { [[ -f "$1" ]] || { echo 0; return; }; echo "$(( $(grep -c 'cell-output-error' "$1" || true) + $(grep -oE 'Error in [`A-Za-z._]' "$1" | wc -l) ))"; }
+r_error_lines() { grep -oE 'Error in [^<]{0,80}' "$1" 2>/dev/null | LC_ALL=C sort; }
+check_errors_in_html() { # stage html page
+  local n r; n="$(r_errors "$2")"; r="$(r_errors "$ref/results/$REF_V/$3.html")"
+  if [[ "$n" -eq 0 ]]; then say PASS "$1" "no R errors in page"
+  elif [[ "$n" -eq "$r" ]] && diff -q <(r_error_lines "$2") <(r_error_lines "$ref/results/$REF_V/$3.html") >/dev/null; then
+    say WARN "$1" "R errors in page" "$n, the same as in the reference (a fault in the vendored R code, not the drivers)"
+    r_error_lines "$2" | detail 5
+  else say FAIL "$1" "R errors in page" "$n error block(s) in ${2#$run/} (reference: $r); see the page and its log"; r_error_lines "$2" | detail 5; fi
 }
 
 check_section() { # section
@@ -287,7 +292,7 @@ check_section() { # section
     if $auto; then say SKIP "$stage" "$page" "not rendered in run yet"; else say FAIL "$stage" "$page" "not rendered in run"; fi
     return
   fi
-  check_errors_in_html "$stage" "$html"
+  check_errors_in_html "$stage" "$html" "$page"
   cmp_text "$stage" "staged $page.yml" "$ref/staging/$page.yml" "$run/staging/$page.yml"
   cmp_text "$stage" "staged $page.qmd" "$ref/staging/$page.qmd" "$run/staging/$page.qmd" norm_noauthor
   if ! diff -q <(authors_of "$ref/staging/$page.qmd") <(authors_of "$run/staging/$page.qmd") >/dev/null 2>&1; then
