@@ -236,6 +236,18 @@ build_dds_list <- function(dds, spec) {
   spec <- trickle_down(field="LRT_effect", to="comparisons", default=spec$settings$LRT_effect)
   spec <- trickle_down(field="filterFun", to="comparisons", default=spec$settings$filterFun)
   
+  ## Models without profile_plots get a default one. This has to happen before
+  ## the "extra" cascade below, so that auto-generated plots also receive
+  ## default_plot_extra() (section, top_n_variable, gene_clust, ...).
+  for (dataset_i in seq_along(spec$sample_sets)) {
+    for (i in seq_along(spec$sample_sets[[dataset_i]]$models)) {
+      if (! "profile_plots" %in% names(spec$sample_sets[[dataset_i]]$models[[i]])) {
+        # default to the set of models removing any terms that will preserve marginality
+        pp <- find_simpler_models(spec$sample_sets[[dataset_i]]$models[[i]]$design, do_aes=TRUE, type="design")
+        spec$sample_sets[[dataset_i]]$models[[i]]$profile_plots <- structure(pp, src="Auto-generated")
+      }
+    }
+  }
   ## Cascade down any plot-specific stuff
   spec <- trickle_down(field="extra", to="profile_plots", levels=c("spec", "sample_sets", "models", "profile_plots"), merge_fn=merge_default, default=default_plot_extra())
   
@@ -348,13 +360,6 @@ build_dds_list <- function(dds, spec) {
     varDescriptions[names(spec$sample_sets[[dataset_i]]$varDescriptions)] <- unlist(spec$sample_sets[[dataset_i]]$varDescriptions)
     mcols(colData(obj))$description <- varDescriptions
 
-    for (i in seq_along(spec$sample_sets[[dataset_i]]$models)) {
-      if (! "profile_plots" %in% names(spec$sample_sets[[dataset_i]]$models[[i]])) {
-        # default to the set of models removing any terms that will preserve marginality
-        pp <- find_simpler_models(spec$sample_sets[[dataset_i]]$models[[i]]$design, do_aes=TRUE, type="design")
-        spec$sample_sets[[dataset_i]]$models[[i]]$profile_plots <- structure(pp, src="Auto-generated")
-      } 
-    }
 # TODO: metadata(obj)$models no longer exists, swap all references to spec$sample_sets[[dataset_i]]$models instead
     if ("sample_swap" %in% names(spec$sample_sets[[dataset_i]])) {
       for (x1 in names(spec$sample_sets[[dataset_i]]$sample_swap)) {
@@ -1673,9 +1678,12 @@ summarise_filters <- function(obj) {
 }
 
 get_in_section <- function(lst, sections) {
-  ind <- sapply(
+  # A plot with no section set belongs to "all". vapply keeps the index a
+  # logical vector even for an empty list.
+  ind <- vapply(
     lst,
-    function(item)  item$extra$section %in% sections %||% TRUE
+    function(item) any((item$extra$section %||% "all") %in% sections),
+    logical(1)
   )
   lst[ind]
 }
