@@ -27,22 +27,31 @@ directory inwards. On NEMO, `.env.local` normally needs:
 export SINGULARITY_MODULE=Singularity/3.11.3
 export SINGULARITY_IMAGEDIR=/path/to/shared/sif/store
 export SINGULARITYENV_RENV_PATHS_ROOT=/path/on/fast/disk/renv-cache
-export BABS_SUBMIT="srun --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00"
+export BABS_SUBMIT="sbatch --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00"
 ```
 
 Without `SINGULARITYENV_RENV_PATHS_ROOT`, `--containall` gives a throw-away
 home directory and packages are reinstalled on every call.
 
 With `BABS_SUBMIT` set, `render-section.sh` and `restore-renv.sh` run
-themselves as a Slurm job step with that command (they wait for it and
-print its output, so use them exactly as without it). Outside a Slurm job,
+themselves as a Slurm job with that command. They wait for it and print its
+output, so use them exactly as without it. With `sbatch` the output is
+printed when the job ends (it is kept in `logs/slurm-<driver>-<jobid>.out`;
+`logs/html-<page>.log` shows a render's progress meanwhile). `srun` also
+works where the cluster allows it; NEMO allows interactive `srun` only on
+its interactive partition, so use `sbatch` there. Outside a Slurm job,
 set it whenever Slurm is available: the numerical libraries give results
 that differ in the last digits from one CPU type to another, so renders on
 a login node do not reproduce renders on compute nodes, and the renders are
 too heavy for a shared login node anyway. `check-env.sh` says when Slurm is
-there but `BABS_SUBMIT` is not set; tell the user and suggest the line
-above rather than adding it yourself. Inside a Slurm job (`SLURM_JOB_ID` set)
+there but `BABS_SUBMIT` is not set. Inside a Slurm job (`SLURM_JOB_ID` set)
 it is ignored.
+
+`BABS_SUBMIT` is the user's setting. If it is missing, or the cluster rejects
+it (an unknown or interactive-only partition, say), stop and tell the user,
+with the error and a suggested line for their `.env.local`. Do not write or
+edit `.env` files yourself, and do not get round it by submitting your own
+job scripts: the user chose where the work runs and what it may use.
 
 ## Steps
 

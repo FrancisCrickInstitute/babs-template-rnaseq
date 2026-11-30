@@ -3,10 +3,12 @@
 # is added to a spec. Read-only. Used by check-trial.sh for the Phase 8 trials.
 #
 # Usage (via shared/scripts/run-r-helper.sh, from the analysis directory):
-#   check-results.R OLD.rds NEW.rds
+#   check-results.R OLD.rds NEW.rds [TOLERANCE]
 #
 # Two comparisons match when their padj vectors are equal (same features, same
-# NA positions, relative difference < 1e-6). For each match the log2FoldChange
+# NA positions, relative difference < TOLERANCE, default 1e-6). For a NEW
+# comparison with no match, a "why" line gives the nearest OLD one and what
+# differs. For each match the log2FoldChange
 # relation is reported: "same direction", "reversed" (new = -old) or
 # "LFC differs". Output, one line per comparison:
 #   NEW <set>/<model>/<label>  <-  OLD <set>/<model>/<label>  (<relation>)  Up=.. Down=..
@@ -14,7 +16,8 @@
 #   OLD <set>/<model>/<label>  MISSING from NEW   (no NEW one equals it in the same direction)
 # then a SUMMARY line; extra = number of NEW comparisons minus OLD ones.
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) != 2) stop("usage: check-results.R OLD.rds NEW.rds")
+if (!length(args) %in% 2:3) stop("usage: check-results.R OLD.rds NEW.rds [TOLERANCE]")
+tol <- if (length(args) == 3) as.numeric(args[3]) else 1e-6
 source(".babs-skills/helpers-common.R")
 suppressPackageStartupMessages(library(DESeq2))
 
@@ -43,7 +46,15 @@ same_vec <- function(a, b) {
   if (!identical(names(a), names(b))) return(FALSE)
   if (!identical(is.na(a), is.na(b))) return(FALSE)
   ok <- !is.na(a)
-  isTRUE(all.equal(unname(a[ok]), unname(b[ok]), tolerance = 1e-6))
+  isTRUE(all.equal(unname(a[ok]), unname(b[ok]), tolerance = tol))
+}
+why <- function(a, b) { # why padj vectors a and b do not match
+  if (!identical(sort(names(a)), sort(names(b)))) return(sprintf("different features (%d vs %d)", length(a), length(b)))
+  b <- b[names(a)]
+  if (!identical(names(a), names(b))) return("same features, different order")
+  if (!identical(is.na(a), is.na(b))) return(sprintf("NA padj differs for %d features", sum(is.na(a) != is.na(b))))
+  ok <- !is.na(a)
+  sprintf("relative difference %s", format(all.equal(unname(a[ok]), unname(b[ok]), tolerance = 0)))
 }
 relation <- function(a, b) {
   if (same_vec(a, b)) "same direction" else if (same_vec(a, -b)) "reversed" else "LFC differs"
@@ -61,6 +72,11 @@ for (k in names(new)) {
   if (!length(cand)) {
     n_new <- n_new + 1L
     cat(sprintf("NEW %-28s new (no match in OLD)  %s\n", k, counts(new[[k]])))
+    # nearest OLD by up/down counts, either direction, to say what differs
+    d <- vapply(names(old), function(j) min(abs(old[[j]]$up - new[[k]]$up) + abs(old[[j]]$down - new[[k]]$down),
+                                             abs(old[[j]]$up - new[[k]]$down) + abs(old[[j]]$down - new[[k]]$up)), 0)
+    if (length(d)) { j <- names(d)[which.min(d)]
+      cat(sprintf("    why: nearest OLD %s: %s\n", j, why(new[[k]]$padj, old[[j]]$padj))) }
     next
   }
   rel <- vapply(cand, function(j) relation(new[[k]]$lfc, old[[j]]$lfc), "")

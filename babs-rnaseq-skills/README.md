@@ -45,7 +45,7 @@ tests/                      not used by the agent
 - Put site settings in `.env.local` next to the analysis directory (or in any
   parent directory): `SINGULARITY_MODULE`, `SINGULARITY_IMAGEDIR`,
   `SINGULARITYENV_RENV_PATHS_ROOT`, and on a Slurm cluster `BABS_SUBMIT`
-  (e.g. `srun --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00`)
+  (e.g. `sbatch --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00`)
   so the renders and the renv restore run on compute nodes. Results differ
   in the last digits between CPU types, so a render on a login node does not
   reproduce one on a compute node.

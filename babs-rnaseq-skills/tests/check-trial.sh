@@ -58,6 +58,9 @@ html_for() { # page version -> path or empty
   for f in "$A/staging/results/$2/$1.html" "$A/results/$2/$1.html"; do [[ -f "$f" ]] && { echo "$f"; return; }; done
 }
 # run an R helper from tests/ inside the analysis directory's container
+# error blocks, plus R error text printed outside them (seen: a page that
+# catches an error and prints "Error in `lst[ind]`: ..." as ordinary output)
+r_error_count() { echo "$(( $(grep -c 'cell-output-error' "$1" 2>/dev/null || true) + $(grep -oE 'Error in [`A-Za-z._]' "$1" 2>/dev/null | wc -l) ))"; }
 r_helper() { bash "$PLUGIN/shared/scripts/run-r-helper.sh" --dir "$A" "$@" 2>&1 | grep -v '^- Project\|out-of-sync\|^Loading required\|built under R'; }
 cmpref() { bash "$HERE/compare-to-reference.sh" --ref "$REF" --run "$A" "$@"; }
 
@@ -85,7 +88,7 @@ common_checks() {
   say INFO "VERSIONs staged" "$(cd "$A/staging" 2>/dev/null && ls *.params.yml 2>/dev/null | sed 's/\.params\.yml$//' | tr '\n' ' ')"
   local h n
   while IFS= read -r h; do
-    n="$(grep -c 'cell-output-error' "$h" 2>/dev/null || true)"
+    n="$(r_error_count "$h")"
     if [[ "${n:-0}" -eq 0 ]]; then say PASS "no R errors in ${h#$A/}"; else say FAIL "R errors in ${h#$A/}" "$n error block(s)"; fi
   done < <(find "$A/staging/results" "$A/results" -maxdepth 2 -name '0[0-3]_*.html' 2>/dev/null | LC_ALL=C sort)
   if [[ -f "$A/logs/renv.log" ]]; then
@@ -136,7 +139,9 @@ case "$case_" in
     # reversed. Compared within the run, so a package difference from the
     # reference's library cannot break the match.
     if [[ -f "$A/data/treatment_x_$ds.rds" && -f "$A/data/analyse_x_$ds.rds" ]]; then
-      r_helper "$HERE/check-results.R" "data/analyse_x_$ds.rds" "data/treatment_x_$ds.rds" > "$run/results-match.txt"
+      # ~ cellLine + treatment vs ~ treatment + cellLine: the same fit, but
+      # with the terms in another order it agrees only to fitting precision
+      r_helper "$HERE/check-results.R" "data/analyse_x_$ds.rds" "data/treatment_x_$ds.rds" 1e-4 > "$run/results-match.txt"
       l="$(grep '^NEW ' "$run/results-match.txt" | head -n1)"
       if [[ "$l" == *"OLD D1/M1/C1 "*"(reversed)"* ]]; then say PASS "treatment comparison = analyse C1 reversed" "$(echo "$l" | sed 's/  */ /g')"
       else say FAIL "treatment comparison = analyse C1 reversed" "see results-match.txt"; cat "$run/results-match.txt" | detail 10; fi

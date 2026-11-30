@@ -313,7 +313,7 @@ is: the add-comparison case copies it.
 with the partition and resources you used for Phase 0:
 
 ```bash
-echo 'export BABS_SUBMIT="srun --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00"' >> $T/.env.local
+sed -i '/BABS_SUBMIT=/d' $T/.env.local; echo 'export BABS_SUBMIT="sbatch --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00"' >> $T/.env.local
 ```
 
 In iteration 1 the agent's renders ran on the machine VS Code was connected
@@ -322,7 +322,9 @@ to. Their results differed from the reference in the last digits
 the numerical libraries take different code paths on different CPUs.
 Re-rendered on a compute node, the same analysis matched the reference
 exactly. With `BABS_SUBMIT` set, `render-section.sh` and `restore-renv.sh`
-run as Slurm job steps and wait for them, so the agent works as before.
+run as Slurm jobs and wait for them, so the agent works as before. Use
+`sbatch`: NEMO refuses an interactive `srun` outside the `nint` partition,
+which in iteration 2 sent each agent off on its own workaround.
 Inside an allocation (`SLURM_JOB_ID` set, as in Phases 2 to 7) it has no
 effect.
 

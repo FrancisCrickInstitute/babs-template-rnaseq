@@ -430,8 +430,22 @@ scripts:
     a compute node, and the numerical libraries are CPU-dependent.
     Re-rendered on a compute node, `02_differential` matched exactly. Added
     `BABS_SUBMIT` (`.env.local`): `render-section.sh` and `restore-renv.sh`
-    re-run themselves as a Slurm job step with that command, the drivers'
+    re-run themselves as a Slurm job with that command, the drivers'
     counterpart of `make ... sbatch_args=`, but blocking.
+    *Iteration 2 (2026-11-30, the two airway cases):* the shipped-spec run
+    matched the reference exactly (40 pass, the session WARN). But NEMO
+    refuses `srun` outside its interactive partition `nint`, and the agents
+    worked round it on their own: one wrote an `.env.local` with
+    `--partition=nint`, the other ran all pages in its own `sbatch` script.
+    `BABS_SUBMIT` now also takes `sbatch` (submitted with `--wait`, output
+    printed at the end), which is the recommended setting, and the skills
+    tell the agent to stop and report a failing `BABS_SUBMIT` rather than
+    work round it. The two-spec agent also found an R error in
+    `02_differential` for models without `profile_plots` (``Error in
+    `lst[ind]`: invalid subscript type 'list'``, also hit by the shipped
+    spec's M2 and M3) that the harness missed: it is printed as ordinary
+    output, not an error block. The checks now count it. It is in the
+    vendored R code, so it is fixed in `babs/differential`, not here.
 20. Compare against the Phase 0 reference with
     `babs-rnaseq-skills/tests/compare-to-reference.sh`: same objects, same
     tables, same figure set. Fix drivers until they match; the R code is never

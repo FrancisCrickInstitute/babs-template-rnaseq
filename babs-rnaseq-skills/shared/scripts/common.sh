@@ -145,11 +145,15 @@ babs_all_pages() {
   done
 }
 
-# Run the calling driver as a Slurm job step when BABS_SUBMIT is set (normally
-# in .env.local), e.g.
-#   BABS_SUBMIT="srun --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00"
+# Run the calling driver as a Slurm job when BABS_SUBMIT is set (normally in
+# .env.local), e.g.
+#   BABS_SUBMIT="sbatch --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00"
 # The drivers' counterpart of `make ... sbatch_args=` (shared.mk), but
-# blocking, so the caller gets the output and the exit status. Results depend
+# blocking, so the caller gets the output and the exit status:
+#   sbatch: submitted with --wait; the job's output goes to
+#           logs/slurm-<driver>-<jobid>.out and is printed when it ends
+#   srun:   run as a job step, output streamed (some clusters, NEMO included,
+#           allow interactive srun only on an interactive partition) Results depend
 # slightly on the CPU the numerical libraries run on, so renders on a login
 # node do not match renders on compute nodes in the last digits; this keeps
 # the heavy work (renders, renv restore) on compute nodes. Does nothing when
@@ -165,7 +169,22 @@ babs_maybe_submit() {
   if [[ "$EXECUTOR" == singularity && -n "${SINGULARITY_MODULE:-}" ]]; then
     module is-loaded "$SINGULARITY_MODULE" 2>/dev/null || module load "$SINGULARITY_MODULE" 2>/dev/null || true
   fi
-  babs_info "running $(basename "$1") as a Slurm job step: $BABS_SUBMIT"
+  local name; name="$(basename "$1" .sh)"
+  if [[ "$(basename "${launch[0]}")" == sbatch ]]; then
+    babs_mkdir_ignored "$BABS_LOG_DIR"
+    local out="$(pwd -P)/$BABS_LOG_DIR/slurm-${name}-%j.out" idf rc=0 id
+    idf="$(mktemp)"
+    babs_info "running $name.sh as a Slurm batch job, waiting for it: $BABS_SUBMIT"
+    "${launch[@]}" --wait --parsable --job-name="babs-${name}" --output="$out" \
+      --wrap="$(printf '%q ' bash "$@")" > "$idf" || rc=$?
+    id="$(head -n1 "$idf" | cut -d';' -f1)"; rm -f "$idf"
+    [[ -n "$id" ]] || babs_die "BABS_SUBMIT: sbatch did not submit the job"
+    out="${out//%j/$id}"
+    [[ -f "$out" ]] && cat "$out"
+    babs_info "Slurm job $id finished with exit code $rc (output: ${out#"$(pwd -P)/"})"
+    exit "$rc"
+  fi
+  babs_info "running $name.sh as a Slurm job step: $BABS_SUBMIT"
   exec "${launch[@]}" bash "$@"
 }
 

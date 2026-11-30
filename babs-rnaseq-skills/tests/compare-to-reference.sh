@@ -272,7 +272,9 @@ compare_page_folder() { # stage page
 }
 
 check_errors_in_html() { # stage html
-  local n; n="$(grep -c 'cell-output-error' "$2" 2>/dev/null || true)"
+  # error blocks, plus R error text printed outside them (seen: a page that
+  # catches an error and prints "Error in `lst[ind]`: ..." as ordinary output)
+  local n; n="$(( $(grep -c 'cell-output-error' "$2" 2>/dev/null || true) + $(grep -oE 'Error in [`A-Za-z._]' "$2" 2>/dev/null | wc -l) ))"
   if [[ "${n:-0}" -eq 0 ]]; then say PASS "$1" "no R errors in page"
   else say FAIL "$1" "R errors in page" "$n error block(s) in ${2#$run/}; see the page and its log"; fi
 }

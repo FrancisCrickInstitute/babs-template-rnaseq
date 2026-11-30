@@ -8,7 +8,7 @@
 #  - commit renv.lock, renv/, .Rprofile, resources/, R/ ("Renv initialised by pipeline")
 #  - knitr::write_bib of every package in renv.lock -> extdata/R.bib
 #
-# With BABS_SUBMIT set (see common.sh), it runs as a Slurm job step.
+# With BABS_SUBMIT set (see common.sh), it runs as a Slurm job.
 # Run after stage-inputs.sh (it needs extdata/<ds>.config to know the org.db).
 # Usage: restore-renv.sh [--dir ANALYSIS_DIR]
 set -euo pipefail

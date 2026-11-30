@@ -32,7 +32,7 @@ note() { printf '  [note] %s\n' "$*"; }
 echo "Executor: ${EXECUTOR}   threads: ${NUM_THREADS}"
 echo "Image:    ${docker_image}"
 if [[ -n "${BABS_SUBMIT:-}" ]]; then
-  echo "Submit:   ${BABS_SUBMIT}   (renders and renv restore run as Slurm job steps)"
+  echo "Submit:   ${BABS_SUBMIT}   (renders and renv restore run as Slurm jobs)"
   command -v "${BABS_SUBMIT%% *}" >/dev/null && ok "${BABS_SUBMIT%% *}: $(command -v "${BABS_SUBMIT%% *}")" || bad "BABS_SUBMIT: ${BABS_SUBMIT%% *} not on PATH"
 elif command -v srun >/dev/null && [[ -z "${SLURM_JOB_ID:-}" ]]; then
   note "Slurm is available but BABS_SUBMIT is not set: renders will run on this machine ($(hostname -s)). Set BABS_SUBMIT in .env.local to run them on compute nodes."

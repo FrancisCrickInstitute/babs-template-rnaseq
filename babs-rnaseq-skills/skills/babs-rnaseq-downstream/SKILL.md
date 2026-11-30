@@ -51,8 +51,10 @@ list of pages comes from
 Rendering a page can take minutes (02 and 03 especially). Run it in the
 background if the session might time out, then read the log. With
 `BABS_SUBMIT` in `.env.local` (see rnaseq-env-setup) each render runs as a
-Slurm job step on a compute node and the call waits for it, queueing
-included.
+Slurm job on a compute node and the call waits for it, queueing included.
+Run each page through `render-section.sh`, one call per page, so you can
+check each page before starting the next; do not write your own job script
+around the drivers.
 
 ## 3. Checkpoint after every page
 

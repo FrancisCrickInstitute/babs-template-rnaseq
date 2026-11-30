@@ -17,7 +17,7 @@
 #   SPEC (basename of extdata/<spec>.spec) is required except for 00_init.
 #   --stage-only   do steps 1-3 and stop (equivalent to `make scripts`)
 # With BABS_SUBMIT set in the .env chain (see common.sh), the render runs as a
-# Slurm job step, e.g. BABS_SUBMIT="srun --partition=ncpu --cpus-per-task=8 ..."
+# Slurm job, e.g. BABS_SUBMIT="sbatch --partition=ncpu --cpus-per-task=8 ..."
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
