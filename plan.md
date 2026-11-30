@@ -420,6 +420,18 @@ scripts:
     reference, cell line as a blocking term). The example's interaction spec
     cannot be fitted on airway, because no cell line x treatment cell is
     replicated.
+    *Iteration 1 (2026-11-25):* the agent did what each case asks. Two
+    harness checks were wrong and were fixed (a trailing comma added to
+    chain a new `mult_comp` counted as a changed line; the treatment
+    comparison was matched against the reference instead of within the
+    run). The two airway runs differed from the reference in the last digits
+    (`dispIter`, `shrunkLFC`, PCA, GSEA p-values) with the same package
+    versions: the renders ran on the machine VS Code was connected to, not
+    a compute node, and the numerical libraries are CPU-dependent.
+    Re-rendered on a compute node, `02_differential` matched exactly. Added
+    `BABS_SUBMIT` (`.env.local`): `render-section.sh` and `restore-renv.sh`
+    re-run themselves as a Slurm job step with that command, the drivers'
+    counterpart of `make ... sbatch_args=`, but blocking.
 20. Compare against the Phase 0 reference with
     `babs-rnaseq-skills/tests/compare-to-reference.sh`: same objects, same
     tables, same figure set. Fix drivers until they match; the R code is never

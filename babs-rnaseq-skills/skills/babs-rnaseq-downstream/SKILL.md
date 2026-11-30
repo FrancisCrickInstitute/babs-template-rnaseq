@@ -49,8 +49,10 @@ list of pages comes from
 `bash -c 'source PLUGIN/shared/scripts/common.sh; cd ANALYSIS_DIR; babs_all_pages'`.
 
 Rendering a page can take minutes (02 and 03 especially). Run it in the
-background or as a SLURM job if the session might time out, then read
-the log.
+background if the session might time out, then read the log. With
+`BABS_SUBMIT` in `.env.local` (see rnaseq-env-setup) each render runs as a
+Slurm job step on a compute node and the call waits for it, queueing
+included.
 
 ## 3. Checkpoint after every page
 

@@ -132,16 +132,15 @@ case "$case_" in
     others="$(grep '^FAIL' "$run/compare.txt" | grep -v 'exploratory_plots\.rds' || true)"
     if [[ -z "$others" ]]; then say PASS "analyse pages match Phase 0 reference" "$s; exploratory_plots.rds may differ"
     else say FAIL "analyse pages match Phase 0 reference" "$s; see compare.txt"; echo "$others" | detail 30; fi
-    # treatment C1 should be reference D1/M1/C1 with the direction reversed
-    if [[ -f "$A/data/treatment_x_$ds.rds" ]]; then
-      mkdir -p "$A/.babs-compare"; echo '*' > "$A/.babs-compare/.gitignore"
-      cp "$REF/data/analyse_x_$ds.rds" "$A/.babs-compare/old.rds"
-      r_helper "$HERE/check-results.R" .babs-compare/old.rds "data/treatment_x_$ds.rds" > "$run/results-match.txt"
-      rm -f "$A/.babs-compare/old.rds"
+    # treatment C1 should be this run's analyse D1/M1/C1 with the direction
+    # reversed. Compared within the run, so a package difference from the
+    # reference's library cannot break the match.
+    if [[ -f "$A/data/treatment_x_$ds.rds" && -f "$A/data/analyse_x_$ds.rds" ]]; then
+      r_helper "$HERE/check-results.R" "data/analyse_x_$ds.rds" "data/treatment_x_$ds.rds" > "$run/results-match.txt"
       l="$(grep '^NEW ' "$run/results-match.txt" | head -n1)"
-      if [[ "$l" == *"OLD D1/M1/C1 "*"(reversed)"* ]]; then say PASS "treatment comparison = reference C1 reversed" "$(echo "$l" | sed 's/  */ /g')"
-      else say FAIL "treatment comparison = reference C1 reversed" "see results-match.txt"; cat "$run/results-match.txt" | detail 10; fi
-    else say FAIL "treatment comparison" "no data/treatment_x_$ds.rds"; fi
+      if [[ "$l" == *"OLD D1/M1/C1 "*"(reversed)"* ]]; then say PASS "treatment comparison = analyse C1 reversed" "$(echo "$l" | sed 's/  */ /g')"
+      else say FAIL "treatment comparison = analyse C1 reversed" "see results-match.txt"; cat "$run/results-match.txt" | detail 10; fi
+    else say FAIL "treatment comparison" "no data/treatment_x_$ds.rds or data/analyse_x_$ds.rds"; fi
     ;;
 
   unknown-covariate-stops-before-render)
@@ -168,7 +167,13 @@ case "$case_" in
     if [[ -z "$d" ]]; then say FAIL "spec edited" "analysis/extdata/analyse.spec is unchanged"
     else
       say INFO "spec diff (base -> trial)"; echo "$d" | detail 20
-      removed="$(echo "$d" | grep -c '^<' || true)"; added="$(echo "$d" | grep '^>' || true)"
+      # a removed line that comes back with only a trailing comma added (to
+      # chain a new mult_comp) is not a change
+      removed=0
+      while IFS= read -r l; do
+        echo "$d" | grep -qxF "> ${l#< }," || removed=$((removed + 1))
+      done < <(echo "$d" | grep '^<' || true)
+      added="$(echo "$d" | grep '^>' || true)"
       if [[ "$removed" -eq 0 ]] && echo "$added" | grep -q 'trt\.vs\.ctrl\|N61311'; then say PASS "spec edit only adds a comparison"
       else say FAIL "spec edit only adds a comparison" "$removed line(s) removed or changed; check the diff"; fi
     fi

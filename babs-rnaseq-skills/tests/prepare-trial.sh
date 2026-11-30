@@ -47,6 +47,7 @@ export BABS_TRIAL_ROOT="$T"
 export BABS_TRIAL_NFCORE="${BABS_TRIAL_NFCORE:-$T/nfcore}"
 export BABS_TRIAL_BASE="${BABS_TRIAL_BASE:-$T/airway}"
 [[ -f "$T/.env.local" ]] || echo "prepare-trial.sh: warning: no $T/.env.local; the drivers will not find the image and renv cache settings" >&2
+[[ -f "$T/.env.local" ]] && ! grep -q '^[^#]*BABS_SUBMIT=' "$T/.env.local" && echo "prepare-trial.sh: warning: no BABS_SUBMIT in $T/.env.local; the agent's renders will run on this machine and will not match the reference exactly (RUNBOOK, Phase 8 set-up)" >&2
 
 # ---- the trial plugin (a local marketplace). sync-check.sh, run by
 # init-workdir.sh, finds the template as ../../babs/differential from shared/,

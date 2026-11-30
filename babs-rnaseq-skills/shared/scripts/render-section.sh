@@ -16,6 +16,8 @@
 #   SECTION is 00_init | 01_exploratory | 02_differential | 03_enrichment
 #   SPEC (basename of extdata/<spec>.spec) is required except for 00_init.
 #   --stage-only   do steps 1-3 and stop (equivalent to `make scripts`)
+# With BABS_SUBMIT set in the .env chain (see common.sh), the render runs as a
+# Slurm job step, e.g. BABS_SUBMIT="srun --partition=ncpu --cpus-per-task=8 ..."
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -26,7 +28,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --dir) dir="$2"; shift 2 ;;
     --stage-only) stage_only=true; shift ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) pos+=("$1"); shift ;;
   esac
 done
@@ -39,6 +41,8 @@ babs_require_workdir
 # ------------------------------------------------------------------
 if [[ -z "${BABS_IN_CONTAINER:-}" ]]; then
   babs_load_env
+  # BABS_SUBMIT: render on a compute node (not needed just to stage)
+  if ! $stage_only; then babs_maybe_submit "$SELF" --dir "$(pwd -P)" ${pos[@]+"${pos[@]}"}; fi
   # the script and common.sh must be visible inside the container: copy them
   # into the analysis dir (bound) rather than relying on the plugin path.
   mkdir -p .babs-skills

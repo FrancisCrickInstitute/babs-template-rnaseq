@@ -31,6 +31,12 @@ note() { printf '  [note] %s\n' "$*"; }
 
 echo "Executor: ${EXECUTOR}   threads: ${NUM_THREADS}"
 echo "Image:    ${docker_image}"
+if [[ -n "${BABS_SUBMIT:-}" ]]; then
+  echo "Submit:   ${BABS_SUBMIT}   (renders and renv restore run as Slurm job steps)"
+  command -v "${BABS_SUBMIT%% *}" >/dev/null && ok "${BABS_SUBMIT%% *}: $(command -v "${BABS_SUBMIT%% *}")" || bad "BABS_SUBMIT: ${BABS_SUBMIT%% *} not on PATH"
+elif command -v srun >/dev/null && [[ -z "${SLURM_JOB_ID:-}" ]]; then
+  note "Slurm is available but BABS_SUBMIT is not set: renders will run on this machine ($(hostname -s)). Set BABS_SUBMIT in .env.local to run them on compute nodes."
+fi
 
 for t in git; do command -v "$t" >/dev/null && ok "$t: $(command -v $t)" || bad "$t not on PATH"; done
 command -v sqlite3 >/dev/null && ok "sqlite3 (host): $(sqlite3 --version | cut -d' ' -f1)" || note "sqlite3 not on host PATH; stage-inputs.sh will run it inside the container"

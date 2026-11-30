@@ -309,6 +309,23 @@ same node with Remote-SSH, so the agent's commands run where the container
 and `/flask` scratch are. Leave the finished `$WORK` from Phases 2 to 7 as it
 is: the add-comparison case copies it.
 
+**Send the renders to compute nodes.** Add this line to `$T/.env.local`,
+with the partition and resources you used for Phase 0:
+
+```bash
+echo 'export BABS_SUBMIT="srun --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00"' >> $T/.env.local
+```
+
+In iteration 1 the agent's renders ran on the machine VS Code was connected
+to. Their results differed from the reference in the last digits
+(dispersion iterations, shrunken fold changes, PCA, GSEA p-values), because
+the numerical libraries take different code paths on different CPUs.
+Re-rendered on a compute node, the same analysis matched the reference
+exactly. With `BABS_SUBMIT` set, `render-section.sh` and `restore-renv.sh`
+run as Slurm job steps and wait for them, so the agent works as before.
+Inside an allocation (`SLURM_JOB_ID` set, as in Phases 2 to 7) it has no
+effect.
+
 **Make the trial copy of the plugin.** Preparing the first case does this.
 It writes `$T/trial-plugin/`, a local plugin marketplace that holds a copy of
 the plugin without `evals/` and `tests/`, so the agent cannot read the

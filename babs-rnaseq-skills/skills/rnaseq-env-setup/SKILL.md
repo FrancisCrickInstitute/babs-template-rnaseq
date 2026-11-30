@@ -27,10 +27,22 @@ directory inwards. On NEMO, `.env.local` normally needs:
 export SINGULARITY_MODULE=Singularity/3.11.3
 export SINGULARITY_IMAGEDIR=/path/to/shared/sif/store
 export SINGULARITYENV_RENV_PATHS_ROOT=/path/on/fast/disk/renv-cache
+export BABS_SUBMIT="srun --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00"
 ```
 
 Without `SINGULARITYENV_RENV_PATHS_ROOT`, `--containall` gives a throw-away
 home directory and packages are reinstalled on every call.
+
+With `BABS_SUBMIT` set, `render-section.sh` and `restore-renv.sh` run
+themselves as a Slurm job step with that command (they wait for it and
+print its output, so use them exactly as without it). Outside a Slurm job,
+set it whenever Slurm is available: the numerical libraries give results
+that differ in the last digits from one CPU type to another, so renders on
+a login node do not reproduce renders on compute nodes, and the renders are
+too heavy for a shared login node anyway. `check-env.sh` says when Slurm is
+there but `BABS_SUBMIT` is not set; tell the user and suggest the line
+above rather than adding it yourself. Inside a Slurm job (`SLURM_JOB_ID` set)
+it is ignored.
 
 ## Steps
 
@@ -50,7 +62,8 @@ home directory and packages are reinstalled on every call.
    - commits ("Renv initialised by pipeline")
    - writes `extdata/R.bib`
 
-   The first run downloads a lot. Run it in the background or in a SLURM job.
+   The first run downloads a lot. Run it in the background (with `BABS_SUBMIT`
+   it runs on a compute node).
 3. Confirm with `check-env.sh --dir ANALYSIS_DIR --deep`. It runs R and
    quarto inside the container and prints versions of DESeq2, IHW, emmeans,
    ashr, clusterProfiler and ReactomePA. Anything `MISSING` means the restore failed: read

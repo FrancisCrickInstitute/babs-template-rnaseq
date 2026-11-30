@@ -145,6 +145,30 @@ babs_all_pages() {
   done
 }
 
+# Run the calling driver as a Slurm job step when BABS_SUBMIT is set (normally
+# in .env.local), e.g.
+#   BABS_SUBMIT="srun --partition=ncpu --cpus-per-task=8 --mem=64G --time=0-02:00:00"
+# The drivers' counterpart of `make ... sbatch_args=` (shared.mk), but
+# blocking, so the caller gets the output and the exit status. Results depend
+# slightly on the CPU the numerical libraries run on, so renders on a login
+# node do not match renders on compute nodes in the last digits; this keeps
+# the heavy work (renders, renv restore) on compute nodes. Does nothing when
+# already in a Slurm job (SLURM_JOB_ID set) or inside the container, so the
+# re-executed driver runs normally. Call after babs_load_env, with the
+# driver's absolute path and arguments that do not depend on the current
+# directory: babs_maybe_submit SCRIPT ARGS...
+babs_maybe_submit() {
+  [[ -n "${BABS_SUBMIT:-}" && -z "${SLURM_JOB_ID:-}" && -z "${BABS_IN_CONTAINER:-}" ]] || return 0
+  local launch; read -r -a launch <<< "$BABS_SUBMIT"
+  command -v "${launch[0]}" >/dev/null || babs_die "BABS_SUBMIT: ${launch[0]} not found (unset BABS_SUBMIT to run here)"
+  # load the singularity module here so PATH carries into the job step
+  if [[ "$EXECUTOR" == singularity && -n "${SINGULARITY_MODULE:-}" ]]; then
+    module is-loaded "$SINGULARITY_MODULE" 2>/dev/null || module load "$SINGULARITY_MODULE" 2>/dev/null || true
+  fi
+  babs_info "running $(basename "$1") as a Slurm job step: $BABS_SUBMIT"
+  exec "${launch[@]}" bash "$@"
+}
+
 # Run a command in the analysis directory under the configured executor.
 # Mirrors shared.mk CONTAINER / CONTAINER_OPTIONS / CONTAINER_IMAGE.
 babs_exec() {

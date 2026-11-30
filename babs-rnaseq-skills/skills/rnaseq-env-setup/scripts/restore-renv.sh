@@ -8,11 +8,13 @@
 #  - commit renv.lock, renv/, .Rprofile, resources/, R/ ("Renv initialised by pipeline")
 #  - knitr::write_bib of every package in renv.lock -> extdata/R.bib
 #
+# With BABS_SUBMIT set (see common.sh), it runs as a Slurm job step.
 # Run after stage-inputs.sh (it needs extdata/<ds>.config to know the org.db).
 # Usage: restore-renv.sh [--dir ANALYSIS_DIR]
 set -euo pipefail
 SHARED="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../shared" && pwd)"
 source "$SHARED/scripts/common.sh"
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
 dir=.
 while [[ $# -gt 0 ]]; do
@@ -25,6 +27,7 @@ done
 cd "$dir"
 babs_require_workdir
 babs_load_env
+babs_maybe_submit "$SELF" --dir "$(pwd -P)"   # BABS_SUBMIT: run on a compute node
 babs_mkdir_ignored "$BABS_LOG_DIR"
 
 # module.mk: renv: orgs=$(strip $(foreach data_source,$(datasets),$($(data_source).org.db)))
