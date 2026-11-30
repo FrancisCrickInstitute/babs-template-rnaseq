@@ -244,6 +244,15 @@ build_dds_list <- function(dds, spec) {
       if (! "profile_plots" %in% names(spec$sample_sets[[dataset_i]]$models[[i]])) {
         # default to the set of models removing any terms that will preserve marginality
         pp <- find_simpler_models(spec$sample_sets[[dataset_i]]$models[[i]]$design, do_aes=TRUE, type="design")
+        # find_simpler_models gives `aes(...) ~ design`; the plotting code
+        # expects the first element to be the aes() mapping itself, as in a
+        # spec-written profile_plot, so keep just the evaluated left-hand side.
+        pp <- lapply(pp, function(p) {
+          mapping <- p[[1]][[2]]
+          mapping[[1]] <- quote(ggplot2::aes)
+          p[[1]] <- eval(mapping)
+          p
+        })
         spec$sample_sets[[dataset_i]]$models[[i]]$profile_plots <- structure(pp, src="Auto-generated")
       }
     }
