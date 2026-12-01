@@ -43,6 +43,20 @@ functional_api <- function (res, method, source, org,  ...) {
   )
 }
 
+#' Deterministic seed from a base seed plus identifying keys
+#'
+#' Gives each (comparison, approach) its own reproducible RNG stream, so
+#' GSEA permutations don't depend on what else was run before it.
+#' @param base the base seed (e.g. `settings$seed`)
+#' @param ... character keys (sample set, model, comparison, approach)
+#' @return an integer suitable for `set.seed`
+stable_seed <- function(base, ...) {
+  key <- paste(c(base, ...), collapse = "\r")
+  h <- 0
+  for (b in utf8ToInt(key)) h <- (h * 31 + b) %% 2147483647
+  as.integer(h)
+}
+
 parse_ratio <- function(ratio) {
     ratio <- sub("^\\s*", "", as.character(ratio))
     ratio <- sub("\\s*$", "", ratio)

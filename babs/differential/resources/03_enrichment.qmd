@@ -242,9 +242,12 @@ enrich_tree <- nested_modify(ddsList, function(obj, layers) {
   ci <- layers[[3]]
   res <- obj$sample_sets[[di]]$models[[mi]]$comparisons[[ci]]$results
   org <- metadata(obj$sample_sets[[di]]$models[[mi]]$object)$organism$org
-  out <- lapply(approaches, function(app) {
-    do.call(functional_api, modifyList(app, list(res=res, org=org, post_process=NULL)))
-  })
+  # Re-seed per (comparison, approach) so GSEA permutations don't depend on
+  # which other comparisons/approaches ran before this one.
+  out <- sapply(names(approaches), function(ai) {
+    set.seed(stable_seed(obj$settings$seed, di, mi, ci, ai))
+    do.call(functional_api, modifyList(approaches[[ai]], list(res=res, org=org, post_process=NULL)))
+  }, simplify = FALSE)
   out <- out[!sapply(out, is.null)]
   out <- out[sapply(out, nrow)!=0]
   if (length(out)>0) {
