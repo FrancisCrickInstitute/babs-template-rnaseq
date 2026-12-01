@@ -24,7 +24,7 @@ srun --cpus-per-task=8 --mem=64G --time=4:00:00 --pty bash
 ```bash
 REPO=/nemo/stp/babs/working/bootj/github/babs-template-rnaseq
 PLUGIN=$REPO/babs-rnaseq-skills
-REFARC=/nemo/stp/babs/working/bootj/phase0-reference-20261119
+REFARC=/nemo/stp/babs/working/bootj/phase0-reference-20261201
 T=/flask/scratch/babs/$USER/skills-test
 REF=$T/reference/differential
 NF=$T/nfcore

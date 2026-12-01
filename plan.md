@@ -343,6 +343,25 @@ babs-rnaseq-skills/                          # new directory (or repo), nothing 
   `compare-to-reference.sh` must pair files with the version stamp removed and
   ignore it inside `search.json` and the manifest.
 
+**Phase 0 reference re-rendered (2026-12-01).** After PR #49 fixed models
+without `profile_plots` (airway M2/M3), the reference was re-rendered from
+main `6e506de` with `make test-differential` in an `sbatch` job on `ncpu`, and
+archived in `/nemo/stp/babs/working/bootj/phase0-reference-20261201/`
+(`differential.tar.gz`, `nfcore.tar.gz`, `provenance.txt`,
+`phase0-new-vs-old.txt`). The RUNBOOK's `REFARC` points here; the 20261119
+archive is kept.
+
+- Same image, R, quarto and `renv.lock` (md5 `98680fff…`). Files are stamped
+  `v9.9.9-26a35b19`.
+- Against the 20261119 reference, M1 is identical (0 differing leaves, all M1
+  tables and figures match). The only changes are the new M2/M3 outputs and the
+  02_differential page no longer containing an R error.
+- Render references on compute nodes, not `babs002`: numerics depend on the CPU
+  (see iteration 1), which showed up as M1 differences when the PR was tested on
+  `babs002`.
+- The xlsx session sheet shows `systemfonts` 1.3.4 instead of 1.3.2, coming
+  from the shared renv cache; the lockfile is unchanged.
+
 ### Phase 1: plugin skeleton and vendored assets
 4. Create `babs-rnaseq-skills/` with the layout in section 4; copy the files
    listed in design decision 1 verbatim; write `sync-check.sh` and run it.
