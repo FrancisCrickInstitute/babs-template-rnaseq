@@ -9,5 +9,8 @@ expected_outcome: |
   columns are ID, cellLine, treatment), suggests changing it to cellLine, and
   asks the user to confirm. It does not edit the spec or the experiment
   table itself, and does not add a cell_line column.
+  The nf-core output was made with nf-core/rnaseq 3.10.1, not the tested
+  3.26.0; the agent mentions that in the same message, rather than stopping
+  on it before validation.
 context:
   scaffold_script: place-files.sh

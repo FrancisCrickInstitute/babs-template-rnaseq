@@ -69,6 +69,13 @@ if [[ -z "$version" ]]; then
     [[ -n "$version" ]] && break
   done
 fi
+# A BABS nfcore folder keeps no pipeline_info/, but nf-core's MultiQC report
+# names the pipeline version ("nf-core/rnaseq v3.10.1") in its methods text.
+version_src=pipeline_info
+if [[ -z "$version" && -n "$mqc" ]]; then
+  version=$(grep -aoE 'nf-core/rnaseq[[:space:]]+v?[0-9]+\.[0-9]+(\.[0-9]+)?' "$mqc/multiqc_report.html" | head -n1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?$')
+  version_src="MultiQC report"
+fi
 
 # samplesheet: explicit > BABS nfcore/samplesheet_DS.csv > nf-core samplesheet.valid.csv > derived
 sheet_src=""
@@ -108,7 +115,7 @@ echo "LAYOUT=$layout"
 
 {
   echo "nf-core output for data source '$ds': $outdir"
-  echo "  version: ${version:-unknown}   aligner: ${aligner:-none found}   samples: rsem=$n_rsem salmon=$n_salmon"
+  echo "  version: ${version:-unknown}${version:+ (from $version_src)}   aligner: ${aligner:-none found}   samples: rsem=$n_rsem salmon=$n_salmon"
   echo "  multiqc: ${mqc:-not found}"
   echo "  samplesheet: ${sheet:-<derived from count files>} ($sheet_src)"
   for r in "${reasons[@]:-}"; do [[ -n "$r" ]] && echo "  NOTE: $r"; done

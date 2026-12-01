@@ -465,6 +465,22 @@ scripts:
     spec's M2 and M3) that the harness missed: it is printed as ordinary
     output, not an error block. The checks now count it. It is in the
     vendored R code, so it is fixed in `babs/differential`, not here.
+    *Iteration 3 (2026-12-01, all four cases, after PR #49 and the
+    re-rendered reference):* every objective check passed. The shipped-spec
+    run matched the reference (40 pass, the session WARN); no page had an R
+    error; every render went through `BABS_SUBMIT` with `sbatch`, with no
+    workarounds. Agents asked or reported the nf-core version
+    inconsistently: one grepped the MultiQC report for `v3.10.1` and asked,
+    the others said it could not be read. `discover-nfcore.sh` only looked in
+    `pipeline_info/`, which a BABS nfcore folder lacks; it now falls back to
+    the MultiQC report. The cached airway output is nf-core/rnaseq 3.10.1,
+    not the tested 3.26.0, so every fresh-ingest case now gets that note:
+    the ingest skill asks once, after validation and before
+    `restore-renv.sh`, and the cases record the question as expected.
+    Side finding, a template issue: after the add-comparison edit, the GO
+    GSEA for the unchanged C1 lost two borderline terms, because
+    `03_enrichment.qmd` seeds once per page and the permutations depend on
+    the comparisons before it.
 20. Compare against the Phase 0 reference with
     `babs-rnaseq-skills/tests/compare-to-reference.sh`: same objects, same
     tables, same figure set. Fix drivers until they match; the R code is never

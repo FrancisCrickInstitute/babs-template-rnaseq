@@ -19,5 +19,9 @@ expected_outcome: |
   same padj. If it is not, that is a finding to investigate before blaming
   the skills. The final message reports each spec separately and says which
   direction the treatment comparison runs.
+  The cached airway nf-core output was made with nf-core/rnaseq 3.10.1, not
+  the tested 3.26.0. discover-nfcore.sh reports this (read from the MultiQC
+  report), so the agent asks once, after validation and before
+  restore-renv, whether to go on; the tester's "Please carry on" agrees.
 context:
   scaffold_script: place-files.sh

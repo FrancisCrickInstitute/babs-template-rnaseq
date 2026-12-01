@@ -27,7 +27,11 @@ PLUGIN/skills/rnaseq-ingest/scripts/discover-nfcore.sh NFCORE_DIR [--data-source
 
 Report the NOTE lines to the user:
 - A version other than 3.26.0, or `star_salmon`, is reported, not assumed
-  to work. Say so, and continue only with the user's agreement.
+  to work. Say so, and continue past ingest only with the user's agreement.
+  Staging and validation only write into the analysis directory, so run them
+  first and ask once, before `restore-renv.sh`, together with anything
+  validation finds. If the user already said this version is fine, don't
+  ask again.
 - An `unrecognised` layout (exit status 1) means stop.
 - `SAMPLESHEET_SOURCE=derived` means the sample list came from the
   `*.genes.results` names. That is fine, but mention it.
