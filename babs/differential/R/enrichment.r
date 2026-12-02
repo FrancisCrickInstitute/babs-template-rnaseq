@@ -6,8 +6,8 @@
 #' @param dds a DESeq2 object with thre results stored in the mcols
 #' @param method 'or' for over-representation, or 'enrichment' for geneset enrichment
 #' @param source 'GO' or 'Reactome'
-#' @param rng_seed if not NULL, re-seed the RNG from this plus the ranked
-#'   gene list, so GSEA permutations depend only on this analysis's input
+#' @param rng_seed if not NULL, re-seed the RNG from this plus the set of
+#'   gene IDs analysed, so GSEA permutations depend only on this analysis's input
 #'   (not on what ran before it, nor on auto-generated comparison names)
 #' @param ... extra arguments for the analysis
 #' @return The clusterProfiler object
@@ -22,7 +22,9 @@ functional_api <- function (res, method, source, org, rng_seed=NULL, ...) {
   genes <- sort(genes, decreasing=TRUE)
   if (length(genes) < 1) return(NULL)
   if (!is.null(rng_seed)) {
-    set.seed(stable_seed(rng_seed, names(genes), sprintf("%.15g", genes)))
+    # Key on the (sorted) gene IDs only, not the LFC values: floating-point
+    # noise in the last digits (e.g. multithreaded BLAS) must not reseed.
+    set.seed(stable_seed(rng_seed, sort(names(genes))))
   }
   reactome_species_list <- c(
     anopheles = "org.Ag.eg.db", arabidopsis = "org.At.tair.db", 
