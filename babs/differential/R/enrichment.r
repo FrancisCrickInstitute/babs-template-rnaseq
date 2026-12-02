@@ -6,11 +6,14 @@
 #' @param dds a DESeq2 object with thre results stored in the mcols
 #' @param method 'or' for over-representation, or 'enrichment' for geneset enrichment
 #' @param source 'GO' or 'Reactome'
+#' @param rng_seed if not NULL, re-seed the RNG from this plus the ranked
+#'   gene list, so GSEA permutations depend only on this analysis's input
+#'   (not on what ran before it, nor on auto-generated comparison names)
 #' @param ... extra arguments for the analysis
 #' @return The clusterProfiler object
 #' @author Gavin Kelly
 #' @export
-functional_api <- function (res, method, source, org,  ...) {
+functional_api <- function (res, method, source, org, rng_seed=NULL, ...) {
   ind <- grepl("\\*", res$class)
   if (method!="OR") ind <- TRUE
   res <- res[ind & !is.na(res$entrez),]
@@ -18,6 +21,9 @@ functional_api <- function (res, method, source, org,  ...) {
   genes <- setNames(res$shrunkLFC, res$entrez)
   genes <- sort(genes, decreasing=TRUE)
   if (length(genes) < 1) return(NULL)
+  if (!is.null(rng_seed)) {
+    set.seed(stable_seed(rng_seed, names(genes), sprintf("%.15g", genes)))
+  }
   reactome_species_list <- c(
     anopheles = "org.Ag.eg.db", arabidopsis = "org.At.tair.db", 
     bovine = "org.Bt.eg.db", canine = "org.Cf.eg.db", celegans = "org.Ce.eg.db", 
@@ -45,15 +51,23 @@ functional_api <- function (res, method, source, org,  ...) {
 
 #' Deterministic seed from a base seed plus identifying keys
 #'
-#' Gives each (comparison, approach) its own reproducible RNG stream, so
-#' GSEA permutations don't depend on what else was run before it.
+#' Gives each GSEA call its own reproducible RNG stream, so permutations
+#' don't depend on what else was run before it.
 #' @param base the base seed (e.g. `settings$seed`)
-#' @param ... character keys (sample set, model, comparison, approach)
+#' @param ... further keys (approach name, gene IDs, values), coerced to character
 #' @return an integer suitable for `set.seed`
 stable_seed <- function(base, ...) {
-  key <- paste(c(base, ...), collapse = "\r")
+  codes <- utf8ToInt(paste(c(base, ...), collapse = "\r"))
+  # polynomial hash mod 2^31-1, in blocks of 4 so intermediates stay exact in doubles
+  p <- 2147483647
   h <- 0
-  for (b in utf8ToInt(key)) h <- (h * 31 + b) %% 2147483647
+  n <- length(codes)
+  pad <- (4 - n %% 4) %% 4
+  m <- matrix(c(codes, rep(0, pad)), nrow = 4)
+  for (j in seq_len(ncol(m))) {
+    h <- (h * 31^4 %% p) %% p
+    h <- (h + sum(m[, j] * 31^(3:0))) %% p
+  }
   as.integer(h)
 }
 
